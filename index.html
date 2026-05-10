@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic English Potions</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Fredoka One', cursive;
+            background-image: url('https://i.postimg.cc/kX9Bb8rH/gemini-3-pro-image-preview-2k-(nano-banana-pro)-a-stelazi-na-perednem.png');
+            background-size: cover;
+            background-position: center;
+            user-select: none;
+        }
+
+        .input_video { display: none; }
+
+        #ui-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        #progress-container {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40%;
+            height: 30px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 3px solid #ffcc00;
+            border-radius: 15px;
+            overflow: hidden;
+            pointer-events: auto;
+        }
+
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff00ff, #00ffff);
+            transition: width 0.5s ease-in-out;
+        }
+
+        #progress-text {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            color: white;
+            line-height: 30px;
+            font-size: 18px;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        #cauldron-zone {
+            position: absolute;
+            bottom: 3%;
+            left: 35%;
+            width: 30%;
+            height: 30%;
+            border: 4px dashed rgba(0, 255, 255, 0.4);
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: rgba(255,255,255,0.7);
+            font-size: 24px;
+            text-shadow: 0 0 10px #00ffff;
+        }
+
+        .shelf {
+            position: absolute;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            row-gap: 10%;
+            column-gap: 0; 
+            padding: 10px;
+            box-sizing: border-box;
+            pointer-events: auto;
+        }
+        
+        #shelf-left { 
+            top: 5%;
+            left: 4%; 
+            width: 17%; 
+            height: 80%; 
+            padding-bottom: 25px; 
+        }
+        
+        #shelf-right { 
+            top: 5%;
+            right: 2%; 
+            width: 22%; 
+            height: 85%;
+        }
+
+        .flask-slot {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        .flask {
+            width: 100%;
+            max-width: 65px;
+            height: 100%;
+            max-height: 90px;
+            object-fit: contain;
+            filter: drop-shadow(0px 4px 4px rgba(0,0,0,0.5));
+            transition: transform 0.2s;
+            transform-origin: center bottom;
+        }
+
+        .flask.dragging {
+            position: absolute !important;
+            transform: scale(1.4);
+            z-index: 1000;
+            filter: drop-shadow(0px 0px 15px #00ffff);
+            transition: none;
+        }
+
+        /* Обновил стили курсора под новую механику */
+        #hand-cursor {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: rgba(0, 255, 255, 0.5);
+            border: 2px solid #00ffff;
+            border-radius: 50%;
+            box-shadow: 0 0 15px 5px rgba(0, 255, 255, 0.5);
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            display: none;
+            transition: background 0.2s, transform 0.2s;
+        }
+        #hand-cursor.grabbing {
+            background: rgba(255, 0, 255, 0.8);
+            border-color: #ff00ff;
+            box-shadow: 0 0 20px 5px rgba(255, 0, 255, 0.7);
+            transform: translate(-50%, -50%) scale(0.6); /* При сжатии курсор уменьшается */
+        }
+
+        #question-modal {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(20, 10, 40, 0.95);
+            padding: 40px;
+            border-radius: 20px;
+            border: 4px solid #aa00ff;
+            color: white;
+            text-align: center;
+            display: none;
+            z-index: 2000;
+            pointer-events: auto;
+            box-shadow: 0 0 50px rgba(170, 0, 255, 0.8);
+        }
+
+        #question-text {
+            font-size: 28px;
+            margin-bottom: 20px;
+        }
+
+        .answer-btn {
+            display: inline-block;
+            margin: 10px;
+            padding: 15px 30px;
+            font-size: 20px;
+            font-family: inherit;
+            color: white;
+            background: linear-gradient(45deg, #ff007f, #aa00ff);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .answer-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .smoke {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(200,0,255,0.8) 0%, rgba(200,0,255,0) 70%);
+            animation: smokeAnim 1.5s ease-out forwards;
+            pointer-events: none;
+            z-index: 1500;
+        }
+
+        #big-fog {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, rgba(150,0,255,0.9) 0%, rgba(0,0,0,0.8) 100%);
+            z-index: 3000;
+            display: none;
+            opacity: 0;
+            transition: opacity 2s;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        #final-toy {
+            width: 300px;
+            filter: drop-shadow(0 0 30px #ffffff);
+            animation: float 3s ease-in-out infinite;
+        }
+
+        #win-text {
+            color: #00ffff;
+            font-size: 50px;
+            margin-top: 20px;
+            text-shadow: 0 0 20px #00ffff;
+        }
+
+        @keyframes smokeAnim {
+            0% { width: 50px; height: 50px; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { width: 300px; height: 300px; opacity: 0; transform: translate(-50%, -50%) scale(3); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        #loader {
+            position: absolute;
+            top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 30px;
+            z-index: 9000;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader">Waking up the magic camera... (Please allow access)</div>
+
+    <video class="input_video" autoplay playsinline></video>
+    
+    <div id="cauldron-zone">Drop Here</div>
+
+    <div class="shelf" id="shelf-left"></div>
+    <div class="shelf" id="shelf-right"></div>
+
+    <div id="ui-layer">
+        <div id="progress-container">
+            <div id="progress-bar"></div>
+            <div id="progress-text">0 / 14</div>
+        </div>
+    </div>
+
+    <div id="hand-cursor"></div>
+
+    <div id="question-modal">
+        <div id="question-text">Question</div>
+        <div id="answers-container"></div>
+    </div>
+
+    <div id="big-fog">
+        <img id="final-toy" src="" alt="Prize Toy">
+        <div id="win-text">Magic Complete!</div>
+    </div>
+
+    <script>
+        const flasksUrls = [
+            'https://i.postimg.cc/g2v2g2vX/1.png', 'https://i.postimg.cc/TY5wW9hG/10.png',
+            'https://i.postimg.cc/L6gXZThF/11.png', 'https://i.postimg.cc/kXR4tcGZ/12.png',
+            'https://i.postimg.cc/7hdZWCs9/13.png', 'https://i.postimg.cc/x8h14kxP/14.png',
+            'https://i.postimg.cc/QCwdyB4z/15.png', 'https://i.postimg.cc/WzC1HDW6/16.png',
+            'https://i.postimg.cc/6pdpMpd8/2.png', 'https://i.postimg.cc/RZr01HnJ/3.png',
+            'https://i.postimg.cc/Jzwh3kBB/4.png', 'https://i.postimg.cc/fR4b790R/5.png',
+            'https://i.postimg.cc/dVM0RyTs/6.png', 'https://i.postimg.cc/0ygNGwJv/7.png',
+            'https://i.postimg.cc/vZRm7V6R/8.png', 'https://i.postimg.cc/t40gdxnK/9.png'
+        ];
+        
+        const leftShelfUrls = flasksUrls.slice(0, 8); 
+        const rightShelfUrls = flasksUrls.slice(8, 16);
+
+        const toysUrls = [
+            'https://i.postimg.cc/cJbNsqW5/1.png', 'https://i.postimg.cc/tgMHX0br/2.png',
+            'https://i.postimg.cc/hG5qSFnp/3.png', 'https://i.postimg.cc/W4HP2RVm/4.png',
+            'https://i.postimg.cc/8C5SQp2W/5.png', 'https://i.postimg.cc/CK1gTh3B/6.png',
+            'https://i.postimg.cc/k54m3J0N/7.png', 'https://i.postimg.cc/mrDsfLv9/8.png'
+        ];
+
+        const allQuestions = [
+            { q: "She ___ to school every day.", options: ["goes", "went", "will go"], correct: 0 },
+            { q: "They ___ football yesterday.", options: ["play", "played", "will play"], correct: 1 },
+            { q: "I ___ my grandma tomorrow.", options: ["visit", "visited", "will visit"], correct: 2 },
+            { q: "He ___ a new car last week.", options: ["buys", "bought", "will buy"], correct: 1 },
+            { q: "We ___ pizza on Fridays.", options: ["eat", "ate", "will eat"], correct: 0 },
+            { q: "She ___ a letter next month.", options: ["writes", "wrote", "will write"], correct: 2 },
+            { q: "I ___ my homework two hours ago.", options: ["do", "did", "will do"], correct: 1 },
+            { q: "The sun ___ in the east.", options: ["rises", "rose", "will rise"], correct: 0 },
+            { q: "I ___ my friend at the party last night.", options: ["see", "saw", "will see"], correct: 1 },
+            { q: "We ___ to the cinema next weekend.", options: ["go", "went", "will go"], correct: 2 }
+        ];
+
+        let availableQuestions = [...allQuestions];
+
+        let score = 0;
+        let isQuestionActive = false;
+        let draggedFlask = null;
+        let originalParent = null; 
+
+        const leftShelf = document.getElementById('shelf-left');
+        const rightShelf = document.getElementById('shelf-right');
+        const cauldronZone = document.getElementById('cauldron-zone');
+        const cursor = document.getElementById('hand-cursor');
+        
+        function populateShelf(shelf, urlsArray) {
+            for (let i = 0; i < 20; i++) {
+                let slot = document.createElement('div');
+                slot.className = 'flask-slot';
+                
+                let img = document.createElement('img');
+                img.src = urlsArray[Math.floor(Math.random() * urlsArray.length)];
+                img.className = 'flask';
+                img.setAttribute('draggable', 'false');
+                
+                slot.appendChild(img);
+                shelf.appendChild(slot);
+            }
+        }
+        
+        populateShelf(leftShelf, leftShelfUrls);
+        populateShelf(rightShelf, rightShelfUrls);
+
+        function showSmoke(x, y) {
+            let smoke = document.createElement('div');
+            smoke.className = 'smoke';
+            smoke.style.left = x + 'px';
+            smoke.style.top = y + 'px';
+            document.body.appendChild(smoke);
+            setTimeout(() => smoke.remove(), 1500);
+        }
+
+        function triggerQuestion() {
+            isQuestionActive = true;
+            if (availableQuestions.length === 0) availableQuestions = [...allQuestions];
+
+            const randomIndex = Math.floor(Math.random() * availableQuestions.length);
+            const qObj = availableQuestions[randomIndex];
+            availableQuestions.splice(randomIndex, 1);
+
+            document.getElementById('question-text').innerText = qObj.q;
+            
+            const answersContainer = document.getElementById('answers-container');
+            answersContainer.innerHTML = '';
+            
+            qObj.options.forEach((opt, index) => {
+                let btn = document.createElement('button');
+                btn.className = 'answer-btn';
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(index, qObj.correct);
+                answersContainer.appendChild(btn);
+            });
+            
+            document.getElementById('question-modal').style.display = 'block';
+        }
+
+        function checkAnswer(selectedIndex, correctIndex) {
+            document.getElementById('question-modal').style.display = 'none';
+            isQuestionActive = false;
+            
+            if (selectedIndex === correctIndex) {
+                score++;
+                document.getElementById('progress-bar').style.width = (score / 14 * 100) + '%';
+                document.getElementById('progress-text').innerText = `${score} / 14`;
+                
+                if (score >= 14) setTimeout(winGame, 500);
+            } else {
+                let wrongSmoke = document.createElement('div');
+                wrongSmoke.className = 'smoke';
+                wrongSmoke.style.background = 'radial-gradient(circle, rgba(255,0,0,0.8) 0%, rgba(255,0,0,0) 70%)';
+                wrongSmoke.style.left = '50%'; wrongSmoke.style.top = '50%';
+                document.body.appendChild(wrongSmoke);
+                setTimeout(() => wrongSmoke.remove(), 1500);
+            }
+        }
+
+        function winGame() {
+            const fog = document.getElementById('big-fog');
+            const toyImg = document.getElementById('final-toy');
+            toyImg.src = toysUrls[Math.floor(Math.random() * toysUrls.length)];
+            fog.style.display = 'flex';
+            setTimeout(() => fog.style.opacity = '1', 100);
+        }
+
+        const videoElement = document.getElementsByClassName('input_video')[0];
+        let wasGrabbing = false;
+        let offsetX = 0, offsetY = 0;
+
+        // Вспомогательная функция для расчета дистанции между точками
+        const getDist = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
+
+        function onResults(results) {
+            document.getElementById('loader').style.display = 'none';
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                cursor.style.display = 'block';
+                const landmarks = results.multiHandLandmarks[0];
+                
+                // Ключевые точки для механики кулака
+                const wrist = landmarks[0]; // Запястье
+                
+                // Кончики пальцев
+                const indexTip = landmarks[8];
+                const middleTip = landmarks[12];
+                const ringTip = landmarks[16];
+                
+                // Костяшки пальцев (основания)
+                const indexMcp = landmarks[5];
+                const middleMcp = landmarks[9];
+                const ringMcp = landmarks[13];
+                
+                // Используем основание среднего пальца как центр ладони для курсора
+                const palmCenter = landmarks[9]; 
+                
+                const screenX = (1 - palmCenter.x) * window.innerWidth;
+                const screenY = palmCenter.y * window.innerHeight;
+                
+                cursor.style.left = screenX + 'px';
+                cursor.style.top = screenY + 'px';
+
+                // Логика "Кулака": проверяем, согнуты ли основные пальцы.
+                // Палец считается согнутым, если его кончик ближе к запястью, чем его костяшка.
+                const isIndexCurled = getDist(indexTip, wrist) < getDist(indexMcp, wrist);
+                const isMiddleCurled = getDist(middleTip, wrist) < getDist(middleMcp, wrist);
+                const isRingCurled = getDist(ringTip, wrist) < getDist(ringMcp, wrist);
+
+                // Если согнуты три основных пальца — считаем, что рука сжата в кулак
+                const isGrabbing = isIndexCurled && isMiddleCurled && isRingCurled; 
+
+                if (isGrabbing) {
+                    cursor.classList.add('grabbing');
+                } else {
+                    cursor.classList.remove('grabbing');
+                }
+
+                if (isGrabbing && !wasGrabbing) {
+                    cursor.style.display = 'none';
+                    let el = document.elementFromPoint(screenX, screenY);
+                    cursor.style.display = 'block';
+
+                    if (isQuestionActive) {
+                        if (el && el.classList.contains('answer-btn')) {
+                            el.click();
+                        }
+                    } else if (el && el.classList.contains('flask') && !draggedFlask) {
+                        draggedFlask = el;
+                        originalParent = el.parentElement; 
+                        offsetX = draggedFlask.offsetWidth / 2;
+                        offsetY = draggedFlask.offsetHeight / 2;
+                        
+                        document.body.appendChild(draggedFlask);
+                        el.classList.add('dragging');
+                    }
+                }
+
+                if (isGrabbing && draggedFlask) {
+                    draggedFlask.style.left = (screenX - offsetX) + 'px';
+                    draggedFlask.style.top = (screenY - offsetY) + 'px';
+                }
+
+                if (!isGrabbing && wasGrabbing && draggedFlask) {
+                    draggedFlask.classList.remove('dragging');
+                    
+                    const rect = cauldronZone.getBoundingClientRect();
+                    
+                    if (screenX > rect.left && screenX < rect.right && screenY > rect.top && screenY < rect.bottom) {
+                        showSmoke(screenX, screenY);
+                        draggedFlask.remove(); 
+                        draggedFlask = null;
+                        if(!isQuestionActive) triggerQuestion();
+                    } else {
+                        originalParent.appendChild(draggedFlask);
+                        draggedFlask.style.left = '';
+                        draggedFlask.style.top = '';
+                        draggedFlask = null;
+                    }
+                }
+
+                wasGrabbing = isGrabbing;
+            } else {
+                cursor.style.display = 'none';
+                if (draggedFlask) {
+                    draggedFlask.classList.remove('dragging');
+                    originalParent.appendChild(draggedFlask);
+                    draggedFlask.style.left = '';
+                    draggedFlask.style.top = '';
+                    draggedFlask = null;
+                    wasGrabbing = false;
+                }
+            }
+        }
+
+        const hands = new Hands({
+            locateFile: (file) => {
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+            }
+        });
+        hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.6,
+            minTrackingConfidence: 0.6
+        });
+        hands.onResults(onResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({image: videoElement});
+            },
+            width: 1280,
+            height: 720
+        });
+        camera.start().catch(err => {
+            alert("Не удалось запустить камеру! Проверьте разрешения в браузере (необходим HTTPS или localhost).");
+        });
+
+    </script>
+</body>
+</html>
