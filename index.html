@@ -93,19 +93,21 @@
             pointer-events: auto;
         }
         
+        /* Измененные координаты для левой полки */
         #shelf-left { 
-            top: 5%;
+            top: 10%;       /* Было 5% (опустили верх) */
             left: 4%; 
             width: 17%; 
-            height: 80%; 
+            height: 70%;    /* Было 80% (-5% сверху, -5% снизу = 70%) */
             padding-bottom: 25px; 
         }
         
+        /* Измененные координаты для правой полки */
         #shelf-right { 
-            top: 5%;
+            top: 10%;       /* Было 5% (опустили верх) */
             right: 2%; 
             width: 22%; 
-            height: 85%;
+            height: 75%;    /* Было 85% (-5% сверху, -5% снизу = 75%) */
         }
 
         .flask-slot {
@@ -135,7 +137,6 @@
             transition: none;
         }
 
-        /* Обновил стили курсора под новую механику */
         #hand-cursor {
             position: absolute;
             width: 30px;
@@ -154,7 +155,7 @@
             background: rgba(255, 0, 255, 0.8);
             border-color: #ff00ff;
             box-shadow: 0 0 20px 5px rgba(255, 0, 255, 0.7);
-            transform: translate(-50%, -50%) scale(0.6); /* При сжатии курсор уменьшается */
+            transform: translate(-50%, -50%) scale(0.6);
         }
 
         #question-modal {
@@ -414,7 +415,6 @@
         let wasGrabbing = false;
         let offsetX = 0, offsetY = 0;
 
-        // Вспомогательная функция для расчета дистанции между точками
         const getDist = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
 
         function onResults(results) {
@@ -424,20 +424,16 @@
                 cursor.style.display = 'block';
                 const landmarks = results.multiHandLandmarks[0];
                 
-                // Ключевые точки для механики кулака
-                const wrist = landmarks[0]; // Запястье
+                const wrist = landmarks[0]; 
                 
-                // Кончики пальцев
                 const indexTip = landmarks[8];
                 const middleTip = landmarks[12];
                 const ringTip = landmarks[16];
                 
-                // Костяшки пальцев (основания)
                 const indexMcp = landmarks[5];
                 const middleMcp = landmarks[9];
                 const ringMcp = landmarks[13];
                 
-                // Используем основание среднего пальца как центр ладони для курсора
                 const palmCenter = landmarks[9]; 
                 
                 const screenX = (1 - palmCenter.x) * window.innerWidth;
@@ -446,13 +442,10 @@
                 cursor.style.left = screenX + 'px';
                 cursor.style.top = screenY + 'px';
 
-                // Логика "Кулака": проверяем, согнуты ли основные пальцы.
-                // Палец считается согнутым, если его кончик ближе к запястью, чем его костяшка.
                 const isIndexCurled = getDist(indexTip, wrist) < getDist(indexMcp, wrist);
                 const isMiddleCurled = getDist(middleTip, wrist) < getDist(middleMcp, wrist);
                 const isRingCurled = getDist(ringTip, wrist) < getDist(ringMcp, wrist);
 
-                // Если согнуты три основных пальца — считаем, что рука сжата в кулак
                 const isGrabbing = isIndexCurled && isMiddleCurled && isRingCurled; 
 
                 if (isGrabbing) {
